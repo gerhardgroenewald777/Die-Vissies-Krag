@@ -10,7 +10,7 @@ import android.view.Gravity;
 import android.widget.*;
 import android.content.SharedPreferences;
 import android.content.Intent;
-import android.content.ColorStateList;
+import android.content.res.ColorStateList;
 import android.text.InputType;
 import android.os.Build;
 
