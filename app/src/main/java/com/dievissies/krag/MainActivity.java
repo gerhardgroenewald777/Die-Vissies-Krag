@@ -1,15 +1,18 @@
-
 package com.dievissies.krag;
 
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.app.AlarmManager;
+import android.app.PendingIntent;
 import android.os.Bundle;
 import android.graphics.Color;
 import android.view.Gravity;
 import android.widget.*;
 import android.content.SharedPreferences;
-import android.content.res.ColorStateList;
+import android.content.Intent;
+import android.content.ColorStateList;
 import android.text.InputType;
+import android.os.Build;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -17,6 +20,7 @@ import org.json.JSONObject;
 import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.Locale;
+import java.util.Calendar;
 
 public class MainActivity extends Activity {
 
@@ -59,6 +63,10 @@ public class MainActivity extends Activity {
 
         buildScreen();
         refresh();
+
+        createNotificationChannel();
+        requestNotificationPermission();
+        scheduleReadingReminders();
     }
 
     private void buildScreen() {
@@ -181,12 +189,10 @@ public class MainActivity extends Activity {
     }
 
     private String period(long time) {
-        java.util.Calendar c =
-            java.util.Calendar.getInstance();
-
+        Calendar c = Calendar.getInstance();
         c.setTimeInMillis(time);
 
-        int hour = c.get(java.util.Calendar.HOUR_OF_DAY);
+        int hour = c.get(Calendar.HOUR_OF_DAY);
 
         return (hour >= 6 && hour < 18) ? "DAY" : "NIGHT";
     }
@@ -607,6 +613,88 @@ public class MainActivity extends Activity {
         } catch (Exception e) {
             historyText.setText("History unavailable.");
         }
+    }
+
+    private void createNotificationChannel() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            android.app.NotificationChannel channel =
+                new android.app.NotificationChannel(
+                    "meter_reminders",
+                    "Meter Reading Reminders",
+                    android.app.NotificationManager.IMPORTANCE_HIGH
+                );
+
+            channel.setDescription(
+                "Daily electricity meter reminders"
+            );
+
+            android.app.NotificationManager manager =
+                getSystemService(
+                    android.app.NotificationManager.class
+                );
+
+            manager.createNotificationChannel(channel);
+        }
+    }
+
+    private void requestNotificationPermission() {
+        if (Build.VERSION.SDK_INT >= 33 &&
+            checkSelfPermission(
+                android.Manifest.permission.POST_NOTIFICATIONS
+            ) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+
+            requestPermissions(
+                new String[]{
+                    android.Manifest.permission.POST_NOTIFICATIONS
+                },
+                100
+            );
+        }
+    }
+
+    private void scheduleReadingReminders() {
+        scheduleReminder(6, 0, 600);
+        scheduleReminder(18, 0, 1800);
+    }
+
+    private void scheduleReminder(
+        int hour, int minute, int requestCode
+    ) {
+        AlarmManager alarmManager =
+            (AlarmManager) getSystemService(ALARM_SERVICE);
+
+        Intent intent = new Intent(
+            this, MeterReminderReceiver.class
+        );
+
+        PendingIntent pendingIntent =
+            PendingIntent.getBroadcast(
+                this,
+                requestCode,
+                intent,
+                PendingIntent.FLAG_UPDATE_CURRENT |
+                PendingIntent.FLAG_IMMUTABLE
+            );
+
+        Calendar calendar = 
+Calendar.getInstance();
+
+        calendar.set(Calendar.HOUR_OF_DAY, hour);
+        calendar.set(Calendar.MINUTE, minute);
+        calendar.set(Calendar.SECOND, 0);
+        calendar.set(Calendar.MILLISECOND, 0);
+
+        if (calendar.getTimeInMillis() <= currentTime()) {
+
+calendar.add(Calendar.DAY_OF_YEAR, 1);
+        }
+
+        alarmManager.setInexactRepeating(
+            AlarmManager.RTC_WAKEUP,
+            calendar.getTimeInMillis(),
+            AlarmManager.INTERVAL_DAY,
+            pendingIntent
+            );
     }
 
     private void message(String text) {
