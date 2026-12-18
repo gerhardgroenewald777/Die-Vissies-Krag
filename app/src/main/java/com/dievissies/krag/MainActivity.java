@@ -1,3 +1,4 @@
+
 package com.dievissies.krag;
 
 import android.app.Activity;
@@ -8,6 +9,7 @@ import android.view.Gravity;
 import android.widget.*;
 import android.content.SharedPreferences;
 import android.content.res.ColorStateList;
+import android.text.InputType;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -18,42 +20,53 @@ import java.util.Locale;
 
 public class MainActivity extends Activity {
 
-    private final int background = Color.rgb(18, 20, 20);
+    private final int bg = Color.rgb(18, 20, 20);
     private final int green = Color.rgb(57, 255, 20);
     private final int white = Color.WHITE;
-    private final int grey = Color.rgb(170, 175, 170);
+    private final int grey = Color.LTGRAY;
 
     private SharedPreferences prefs;
 
-    private TextView dateText;
-    private TextView morningText;
-    private TextView eveningText;
-    private TextView usageText;
-    private TextView purchaseText;
-    private TextView historyText;
+    private TextView dateText, dayText, nightText;
+    private TextView monthlyText, morningText, eveningText;
+    private TextView purchaseText, historyText;
+
+    private String dateFormat = "dd/MM/yyyy";
 
     private String today() {
         return new SimpleDateFormat(
-            "dd/MM/yyyy", Locale.getDefault()
+            dateFormat, Locale.getDefault()
         ).format(new Date());
     }
 
-    private String currentTime() {
+    private String now() {
         return new SimpleDateFormat(
             "HH:mm", Locale.getDefault()
         ).format(new Date());
+    }
+
+    private long currentTime() {
+        return System.currentTimeMillis();
     }
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
-        prefs = getSharedPreferences("DieVissiesData", MODE_PRIVATE);
+        prefs = getSharedPreferences(
+            "DieVissiesData", MODE_PRIVATE
+        );
+
+        buildScreen();
+        refresh();
+    }
+
+    private void buildScreen() {
 
         LinearLayout main = new LinearLayout(this);
         main.setOrientation(LinearLayout.VERTICAL);
-        main.setPadding(24, 25, 24, 30);
-        main.setBackgroundColor(background);
+        main.setPadding(22, 25, 22, 30);
+        main.setBackgroundColor(bg);
 
         ScrollView scroll = new ScrollView(this);
         scroll.addView(main);
@@ -63,7 +76,7 @@ public class MainActivity extends Activity {
         title.setTextColor(green);
         title.setTextSize(27);
         title.setGravity(Gravity.CENTER);
-        title.setPadding(0, 15, 0, 5);
+        title.setPadding(0, 10, 0, 5);
         main.addView(title);
 
         TextView subtitle = new TextView(this);
@@ -78,148 +91,139 @@ public class MainActivity extends Activity {
         dateText.setTextColor(green);
         dateText.setTextSize(17);
         dateText.setGravity(Gravity.CENTER);
-        dateText.setPadding(0, 8, 0, 20);
+        dateText.setPadding(0, 10, 0, 20);
         main.addView(dateText);
 
-        morningText = addInfo(main);
-        eveningText = addInfo(main);
-        usageText = addInfo(main);
-        purchaseText = addInfo(main);
+        heading(main, "TODAY'S CONSUMPTION");
 
-        addButton(main, "ADD METER READING",
-            () -> showReadingDialog());
+        dayText = info(main);
+        nightText = info(main);
 
-        addButton(main, "RECORD ELECTRICITY PURCHASE",
-            () -> showPurchaseDialog());
+        heading(main, "MONTHLY CONSUMPTION");
 
-        TextView historyHeading = new TextView(this);
-        historyHeading.setText("TRANSACTION HISTORY");
-        historyHeading.setTextColor(green);
-        historyHeading.setTextSize(20);
-        historyHeading.setPadding(5, 30, 5, 12);
-        main.addView(historyHeading);
+        monthlyText = info(main);
 
-        historyText = new TextView(this);
-        historyText.setTextColor(white);
-        historyText.setTextSize(14);
-        historyText.setPadding(18, 18, 18, 18);
-        historyText.setBackgroundColor(Color.rgb(35, 39, 39));
-        main.addView(historyText);
+        heading(main, "LATEST METER READINGS");
+
+        morningText = info(main);
+        eveningText = info(main);
+
+        heading(main, "ELECTRICITY PURCHASES");
+
+        purchaseText = info(main);
+
+        button(main, "ADD METER READING",
+            () -> addReading());
+
+        button(main, "RECORD ELECTRICITY PURCHASE",
+            () -> addPurchase());
+
+        heading(main, "TRANSACTION HISTORY");
+
+        historyText = info(main);
+
+        button(main, "REFRESH DASHBOARD",
+            () -> refresh());
 
         TextView footer = new TextView(this);
         footer.setText("YOUR POWER. YOUR CONTROL.");
         footer.setTextColor(green);
         footer.setGravity(Gravity.CENTER);
-        footer.setPadding(0, 30, 0, 10);
+        footer.setPadding(0, 25, 0, 10);
         main.addView(footer);
 
         setContentView(scroll);
-        refreshDashboard();
     }
 
-    private TextView addInfo(LinearLayout layout) {
-        TextView view = new TextView(this);
-        view.setTextColor(white);
-        view.setTextSize(17);
-        view.setPadding(18, 18, 18, 18);
-        view.setBackgroundColor(Color.rgb(35, 39, 39));
+    private void heading(LinearLayout layout, String value) {
+        TextView text = new TextView(this);
+        text.setText(value);
+        text.setTextColor(green);
+        text.setTextSize(18);
+        text.setPadding(5, 24, 5, 10);
+        layout.addView(text);
+    }
+
+    private TextView info(LinearLayout layout) {
+        TextView text = new TextView(this);
+        text.setTextColor(white);
+        text.setTextSize(15);
+        text.setPadding(16, 17, 16, 17);
+        text.setBackgroundColor(Color.rgb(35, 39, 39));
 
         LinearLayout.LayoutParams params =
             new LinearLayout.LayoutParams(-1, -2);
 
-        params.setMargins(0, 7, 0, 7);
-        layout.addView(view, params);
+        params.setMargins(0, 5, 0, 5);
+        layout.addView(text, params);
 
-        return view;
+        return text;
     }
 
-    private void addButton(
+    private void button(
         LinearLayout layout, String label, Runnable action
     ) {
-        Button button = new Button(this);
-        button.setText(label);
-        button.setTextColor(Color.BLACK);
-        button.setTextSize(14);
-        button.setBackgroundTintList(
+        Button b = new Button(this);
+        b.setText(label);
+        b.setTextColor(Color.BLACK);
+        b.setTextSize(13);
+        b.setBackgroundTintList(
             ColorStateList.valueOf(green)
         );
 
         LinearLayout.LayoutParams params =
             new LinearLayout.LayoutParams(-1, -2);
 
-        params.setMargins(0, 12, 0, 5);
-        layout.addView(button, params);
+        params.setMargins(0, 10, 0, 5);
+        layout.addView(b, params);
 
-        button.setOnClickListener(v -> action.run());
+        b.setOnClickListener(v -> action.run());
     }
 
-    private void saveHistory(String type, String details) {
+    private String period(long time) {
+        java.util.Calendar c =
+            java.util.Calendar.getInstance();
+
+        c.setTimeInMillis(time);
+
+        int hour = c.get(java.util.Calendar.HOUR_OF_DAY);
+
+        return (hour >= 6 && hour < 18) ? "DAY" : "NIGHT";
+    }
+
+    private JSONArray getReadings() {
         try {
-            JSONObject entry = new JSONObject();
-            entry.put("type", type);
-            entry.put("date", today());
-            entry.put("time", currentTime());
-            entry.put("details", details);
-
-            JSONArray oldHistory = new JSONArray(
-                prefs.getString("history", "[]")
+            return new JSONArray(
+                prefs.getString("meterReadings", "[]")
             );
-
-            JSONArray newHistory = new JSONArray();
-            newHistory.put(entry);
-
-            for (int i = 0; i < oldHistory.length() && i < 29; i++) {
-                newHistory.put(oldHistory.getJSONObject(i));
-            }
-
-            prefs.edit()
-                .putString("history", newHistory.toString())
-                .apply();
-
         } catch (Exception e) {
-            Toast.makeText(this, "Could not save history",
-                Toast.LENGTH_SHORT).show();
+            return new JSONArray();
         }
     }
 
-    private void showReadingDialog() {
-        int hour = Integer.parseInt(
-            new SimpleDateFormat("HH", Locale.getDefault())
-                .format(new Date())
+    private void addReading() {
+
+        EditText input = new EditText(this);
+        input.setHint("Meter reading in kWh");
+        input.setInputType(
+            InputType.TYPE_CLASS_NUMBER |
+            InputType.TYPE_NUMBER_FLAG_DECIMAL
         );
 
-        boolean morning = hour < 12;
-
-        String[] choices = {
-            "Morning Reading",
-            "Evening Reading"
-        };
+        long timestamp = currentTime();
+        String selectedPeriod = period(timestamp);
 
         new AlertDialog.Builder(this)
-            .setTitle("Choose Reading")
-            .setSingleChoiceItems(
-                choices, morning ? 0 : 1,
-                (dialog, which) -> {
-                    dialog.dismiss();
-                    enterReading(which == 0);
-                }
+            .setTitle("New " + selectedPeriod + " Reading")
+            .setMessage(
+                "Date: " + today() +
+                "\nTime: " + now() +
+                "\nPeriod: " + selectedPeriod +
+                "\n\nEnter your meter reading:"
             )
-            .setNegativeButton("Cancel", null)
-            .show();
-    }
-
-    private void enterReading(boolean morning) {
-        EditText input = new EditText(this);
-        input.setInputType(8194);
-        input.setHint("Enter meter reading in kWh");
-
-        new AlertDialog.Builder(this)
-            .setTitle(morning ?
-                "Morning Reading" : "Evening Reading")
-            .setMessage("Date: " + today() +
-                "   Time: " + currentTime())
             .setView(input)
-            .setPositiveButton("Save", (dialog, which) -> {
+            .setPositiveButton("SAVE", (dialog, which) -> {
+
                 try {
                     double value = Double.parseDouble(
                         input.getText().toString().trim()
@@ -229,58 +233,95 @@ public class MainActivity extends Activity {
                         throw new NumberFormatException();
                     }
 
-                    String key = morning ? "morning" : "evening";
+                    JSONArray readings = getReadings();
+
+                    if (readings.length() > 0) {
+                        JSONObject previous =
+                            readings.getJSONObject(
+                                readings.length() - 1
+                            );
+
+                        double oldValue =
+                            previous.getDouble("value");
+
+                        long oldTime =
+                            previous.getLong("timestamp");
+
+                        if (timestamp <= oldTime) {
+                            message(
+                                "A reading already exists at this time."
+                            );
+                            return;
+                        }
+
+                        if (value < oldValue) {
+                            message(
+                                "The new reading is lower than the previous reading. Please check the meter value."
+                            );
+                            return;
+                        }
+                    }
+
+                    JSONObject entry = new JSONObject();
+                    entry.put("value", value);
+                    entry.put("timestamp", timestamp);
+                    entry.put("period", selectedPeriod);
+                    entry.put("date", today());
+                    entry.put("time", now());
+
+                    readings.put(entry);
 
                     prefs.edit()
-                        .putFloat(key, (float) value)
-                        .putBoolean(
-                            morning ? "hasMorning" : "hasEvening",
-                            true
+                        .putString(
+                            "meterReadings",
+                            readings.toString()
                         )
                         .apply();
 
                     saveHistory(
-                        morning ? "Morning Reading" : "Evening Reading",
+                        selectedPeriod + " Meter Reading",
                         value + " kWh"
                     );
 
-                    refreshDashboard();
+                    refresh();
+                    message("Meter reading saved!");
 
-                    Toast.makeText(this, "Reading saved!",
-                        Toast.LENGTH_SHORT).show();
-
-                } catch (NumberFormatException e) {
-                    Toast.makeText(this,
-                        "Enter a valid meter reading",
-                        Toast.LENGTH_SHORT).show();
+                } catch (Exception e) {
+                    message("Please enter a valid meter reading.");
                 }
             })
-            .setNegativeButton("Cancel", null)
+            .setNegativeButton("CANCEL", null)
             .show();
     }
 
-    private void showPurchaseDialog() {
+    private void addPurchase() {
+
         LinearLayout fields = new LinearLayout(this);
         fields.setOrientation(LinearLayout.VERTICAL);
-        fields.setPadding(20, 10, 20, 0);
+        fields.setPadding(15, 10, 15, 0);
 
         EditText amount = new EditText(this);
         amount.setHint("Amount paid (R)");
-        amount.setInputType(8194);
+        amount.setInputType(
+            InputType.TYPE_CLASS_NUMBER |
+            InputType.TYPE_NUMBER_FLAG_DECIMAL
+        );
 
         EditText units = new EditText(this);
         units.setHint("Units purchased (kWh)");
-        units.setInputType(8194);
+        units.setInputType(
+            InputType.TYPE_CLASS_NUMBER |
+            InputType.TYPE_NUMBER_FLAG_DECIMAL
+        );
 
         fields.addView(amount);
         fields.addView(units);
 
         new AlertDialog.Builder(this)
             .setTitle("Electricity Purchase")
-            .setMessage("Date: " + today() +
-                "   Time: " + currentTime())
             .setView(fields)
-            .setPositiveButton("Save", (dialog, which) -> {
+            .setPositiveButton("SAVE", (dialog, which) -> {
+
                 try {
                     double rand = Double.parseDouble(
                         amount.getText().toString().trim()
@@ -301,10 +342,14 @@ public class MainActivity extends Activity {
                         prefs.getFloat("totalUnits", 0);
 
                     prefs.edit()
-                        .putFloat("totalRand",
-                            oldRand + (float) rand)
-                        .putFloat("totalUnits",
-                            oldUnits + (float) kwh)
+                        .putFloat(
+                            "totalRand",
+                            oldRand + (float) rand
+                        )
+                        .putFloat(
+                            "totalUnits",
+                            oldUnits + (float) kwh
+                        )
                         .apply();
 
                     saveHistory(
@@ -316,96 +361,257 @@ public class MainActivity extends Activity {
                         )
                     );
 
-                    refreshDashboard();
+                    refresh();
+                    message("Purchase saved!");
 
-                    Toast.makeText(this, "Purchase saved!",
-                        Toast.LENGTH_SHORT).show();
-
-                } catch (NumberFormatException e) {
-                    Toast.makeText(this,
-                        "Enter valid amounts and units",
-                        Toast.LENGTH_SHORT).show();
+                } catch (Exception e) {
+                    message("Please enter valid amounts.");
                 }
             })
-            .setNegativeButton("Cancel", null)
+            .setNegativeButton("CANCEL", null)
             .show();
     }
 
-    private void refreshDashboard() {
-        dateText.setText("TODAY: " + today());
+    private void saveHistory(
+        String type, String details
+    ) {
+        try {
+            JSONObject entry = new JSONObject();
 
-        boolean hasMorning =
-            prefs.getBoolean("hasMorning", false);
+            entry.put("type", type);
+            entry.put("date", today());
+            entry.put("time", now());
+            entry.put("details", details);
 
-        boolean hasEvening =
-            prefs.getBoolean("hasEvening", false);
-
-        float morning = prefs.getFloat("morning", 0);
-        float evening = prefs.getFloat("evening", 0);
-
-        morningText.setText(
-            "MORNING READING\n" +
-            (hasMorning ? morning + " kWh" : "Not recorded")
-        );
-
-        eveningText.setText(
-            "EVENING READING\n" +
-            (hasEvening ? evening + " kWh" : "Not recorded")
-        );
-
-        if (hasMorning && hasEvening && evening >= morning) {
-            usageText.setText(
-                "RECORDED CONSUMPTION\n" +
-                (evening - morning) + " kWh"
+            JSONArray old = new JSONArray(
+                prefs.getString("history", "[]")
             );
-        } else {
-            usageText.setText(
-                "RECORDED CONSUMPTION\nNot yet available"
-            );
+
+            JSONArray updated = new JSONArray();
+            updated.put(entry);
+
+            for (int i = 0; i < old.length() && i < 29; i++) {
+                updated.put(old.getJSONObject(i));
+            }
+
+            prefs.edit()
+                .putString("history", updated.toString())
+                .apply();
+
+        } catch (Exception e) {
+            message("History could not be saved.");
         }
-
-        float totalRand = prefs.getFloat("totalRand", 0);
-        float totalUnits = prefs.getFloat("totalUnits", 0);
-
-        purchaseText.setText(
-            "TOTAL ELECTRICITY PURCHASES\nR " +
-            String.format(Locale.getDefault(), "%.2f", totalRand) +
-            "\nUnits purchased: " + totalUnits + " kWh"
-        );
-
-        showHistory();
     }
 
-    private void showHistory() {
+    private void calculateConsumption() {
+
+        JSONArray readings = getReadings();
+
+        double todayDay = 0;
+        double todayNight = 0;
+        double monthDay = 0;
+        double monthNight = 0;
+
+        String todayDate = today();
+
+        String monthDate =
+            new SimpleDateFormat(
+                "MM/yyyy", Locale.getDefault()
+            ).format(new Date());
+
+        for (int i = 1; i < readings.length(); i++) {
+
+            try {
+                JSONObject previous =
+                    readings.getJSONObject(i - 1);
+
+                JSONObject current =
+                    readings.getJSONObject(i);
+
+                double oldValue =
+                    previous.getDouble("value");
+
+                double newValue =
+                    current.getDouble("value");
+
+                long start =
+                    previous.getLong("timestamp");
+
+                long end =
+                    current.getLong("timestamp");
+
+                if (end <= start || newValue < oldValue) {
+                    continue;
+                }
+
+                double usage = newValue - oldValue;
+
+                String classification =
+                    previous.optString("period", period(start));
+
+                String startDate =
+                    new SimpleDateFormat(
+                        dateFormat, Locale.getDefault()
+                    ).format(new Date(start));
+
+                String startMonth =
+                    new SimpleDateFormat(
+                        "MM/yyyy", Locale.getDefault()
+                    ).format(new Date(start));
+
+                if (startDate.equals(todayDate)) {
+                    if (classification.equals("DAY")) {
+                        todayDay += usage;
+                    } else {
+                        todayNight += usage;
+                    }
+                }
+
+                if (startMonth.equals(monthDate)) {
+                    if (classification.equals("DAY")) {
+                        monthDay += usage;
+                    } else {
+                        monthNight += usage;
+                    }
+                }
+
+            } catch (Exception ignored) {
+            }
+        }
+
+        dayText.setText(
+            "DAY CONSUMPTION (06:00–18:00)\n" +
+            String.format(
+                Locale.getDefault(), "%.2f kWh", todayDay
+            )
+        );
+
+        nightText.setText(
+            "NIGHT CONSUMPTION (18:00–06:00)\n" +
+            String.format(
+                Locale.getDefault(), "%.2f kWh", todayNight
+            )
+        );
+
+        monthlyText.setText(
+            "MONTH: " + monthDate +
+            "\nDay: " +
+            String.format(
+                Locale.getDefault(), "%.2f kWh", monthDay
+            ) +
+            "\nNight: " +
+            String.format(
+                Locale.getDefault(), "%.2f kWh", monthNight
+            ) +
+            "\nTotal: " +
+            String.format(
+                Locale.getDefault(), "%.2f kWh",
+                monthDay + monthNight
+            )
+        );
+    }
+
+    private void refresh() {
+
+        dateText.setText("TODAY: " + today());
+
+        JSONArray readings = getReadings();
+
+        if (readings.length() == 0) {
+            morningText.setText("No morning reading recorded.");
+            eveningText.setText("No evening reading recorded.");
+        } else {
+            try {
+                JSONObject latest =
+                    readings.getJSONObject(
+                        readings.length() - 1
+                    );
+
+                String details =
+                    latest.optString("date") + " " +
+                    latest.optString("time") + "\n" +
+                    latest.optDouble("value") + " kWh";
+
+                if (latest.optString("period").equals("DAY")) {
+                    eveningText.setText(
+                        "LATEST DAY READING\n" + details
+                    );
+                    morningText.setText(
+                        "See history for previous readings."
+                    );
+                } else {
+                    morningText.setText(
+                        "LATEST NIGHT READING\n" + details
+                    );
+                    eveningText.setText(
+                        "See history for previous readings."
+                    );
+                }
+
+            } catch (Exception e) {
+                morningText.setText("Reading unavailable.");
+                eveningText.setText("Reading unavailable.");
+            }
+        }
+
+        float totalRand =
+            prefs.getFloat("totalRand", 0);
+
+        float totalUnits =
+            prefs.getFloat("totalUnits", 0);
+
+        purchaseText.setText(
+            "Total money spent: R " +
+            String.format(
+                Locale.getDefault(), "%.2f", totalRand
+            ) +
+            "\nTotal units purchased: " +
+            totalUnits + " kWh"
+        );
+
+        calculateConsumption();
+        displayHistory();
+    }
+
+    private void displayHistory() {
+
         try {
             JSONArray history = new JSONArray(
                 prefs.getString("history", "[]")
             );
 
             if (history.length() == 0) {
-                historyText.setText("No entries recorded yet.");
+                historyText.setText("No transactions recorded.");
                 return;
             }
 
-            StringBuilder result = new StringBuilder();
+            StringBuilder output = new StringBuilder();
 
             for (int i = 0; i < history.length(); i++) {
-                JSONObject entry = history.getJSONObject(i);
 
-                result.append(entry.optString("type"))
+                JSONObject item =
+                    history.getJSONObject(i);
+
+                output.append(item.optString("type"))
                     .append("\n")
-                    .append(entry.optString("date"))
+                    .append(item.optString("date"))
                     .append(" at ")
-                    .append(entry.optString("time"))
+                    .append(item.optString("time"))
                     .append("\n")
-                    .append(entry.optString("details"))
+                    .append(item.optString("details"))
                     .append("\n\n");
             }
 
-            historyText.setText(result.toString());
+            historyText.setText(output.toString());
 
         } catch (Exception e) {
-            historyText.setText("History could not be displayed.");
+            historyText.setText("History unavailable.");
         }
+    }
+
+    private void message(String text) {
+        Toast.makeText(
+            this, text, Toast.LENGTH_LONG
+        ).show();
     }
 }
