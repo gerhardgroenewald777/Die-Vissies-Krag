@@ -33,6 +33,21 @@ jobs:
         with:
           gradle-version: '8.7'
 
+      - name: Validate Android manifest XML
+        run: |
+          python3 - <<'PY'
+          import xml.etree.ElementTree as ET
+
+          path = "app/src/main/AndroidManifest.xml"
+
+          try:
+              ET.parse(path)
+              print("Android manifest XML is valid!")
+          except ET.ParseError as error:
+              print(f"MANIFEST ERROR: {error}")
+              raise
+          PY
+          
       - name: Build APK
         run: gradle --no-daemon assembleDebug
 
