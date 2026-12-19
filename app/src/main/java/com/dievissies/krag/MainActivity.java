@@ -726,8 +726,7 @@ public class MainActivity extends Activity {
         ZipOutputStream zip,String name,String content
     ) throws Exception {
         zip.putNextEntry(new ZipEntry(name));
-        zip.write(content.getBytes("UTF-8"))  
-
+        zip.write(content.getBytes("UTF-8"));
             zip.closeEntry();
     }
 
