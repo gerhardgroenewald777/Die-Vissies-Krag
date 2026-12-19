@@ -570,142 +570,247 @@ public class MainActivity extends Activity {
     }
 
     private void writeExcel(OutputStream output)
-        throws Exception {
+    throws Exception {
 
-        ZipOutputStream zip = new ZipOutputStream(output);
+    ZipOutputStream zip = new ZipOutputStream(output);
 
-        addZip(zip,"[Content_Types].xml",
-            "<?xml version=\"1.0\" encoding=\"UTF-8\"?>" +
-            "<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\">" +
-            "<Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/>" +
-            "<Default Extension=\"xml\" ContentType=\"application/xml\"/>" +
-            "<Override PartName=\"/xl/workbook.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml\"/>" +
-            "<Override PartName=\"/xl/worksheets/sheet1.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml\"/>" +
-            "</Types>"
-        );
+    addZip(zip,"[Content_Types].xml",
+        "<?xml version=\"1.0\" encoding=\"UTF-8\"?>" +
+        "<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\">" +
+        "<Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/>" +
+        "<Default Extension=\"xml\" ContentType=\"application/xml\"/>" +
+        "<Override PartName=\"/xl/workbook.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml\"/>" +
+        "<Override PartName=\"/xl/worksheets/sheet1.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml\"/>" +
+        "</Types>"
+    );
 
-        addZip(zip,"_rels/.rels",
-            "<?xml version=\"1.0\" encoding=\"UTF-8\"?>" +
-            "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">" +
-            "<Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument\" Target=\"xl/workbook.xml\"/>" +
-            "</Relationships>"
-        );
+    addZip(zip,"_rels/.rels",
+        "<?xml version=\"1.0\" encoding=\"UTF-8\"?>" +
+        "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">" +
+        "<Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument\" Target=\"xl/workbook.xml\"/>" +
+        "</Relationships>"
+    );
 
-        addZip(zip,"xl/workbook.xml",
-            "<?xml version=\"1.0\" encoding=\"UTF-8\"?>" +
-            "<workbook xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" " +
-            "xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\">" +
-            "<sheets><sheet name=\"Monthly Report\" sheetId=\"1\" r:id=\"rId1\"/></sheets>" +
-            "</workbook>"
-        );
+    addZip(zip,"xl/workbook.xml",
+        "<?xml version=\"1.0\" encoding=\"UTF-8\"?>" +
+        "<workbook xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" " +
+        "xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\">" +
+        "<sheets><sheet name=\"Monthly Report\" sheetId=\"1\" r:id=\"rId1\"/></sheets>" +
+        "</workbook>"
+    );
 
-        addZip(zip,"xl/_rels/workbook.xml.rels",
-            "<?xml version=\"1.0\" encoding=\"UTF-8\"?>" +
-            "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">" +
-            "<Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet\" Target=\"worksheets/sheet1.xml\"/>" +
-            "</Relationships>"
-        );
+    addZip(zip,"xl/_rels/workbook.xml.rels",
+        "<?xml version=\"1.0\" encoding=\"UTF-8\"?>" +
+        "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">" +
+        "<Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet\" Target=\"worksheets/sheet1.xml\"/>" +
+        "</Relationships>"
+    );
 
-        StringBuilder sheet = new StringBuilder();
+    String currentMonth = new SimpleDateFormat(
+        "MM/yyyy",Locale.getDefault()
+    ).format(new Date());
 
-        sheet.append(
-            "<?xml version=\"1.0\" encoding=\"UTF-8\"?>" +
-            "<worksheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><sheetData>"
-        );
+    double dayConsumption = 0;
+    double nightConsumption = 0;
+    double monthlySpending = 0;
+    double monthlyPurchasedUnits = 0;
 
-        int row = 1;
+    JSONArray readings = getReadings();
 
-        sheet.append(excelRow(row++,
-            "DIE VISSIES KRAG MONTHLY REPORT",
-            "","",""));
+    for(int i=1;i<readings.length();i++) {
+        JSONObject previous = readings.getJSONObject(i-1);
+        JSONObject current = readings.getJSONObject(i);
 
-        String month = new SimpleDateFormat(
+        long start = previous.getLong("timestamp");
+        long end = current.getLong("timestamp");
+
+        String startMonth = new SimpleDateFormat(
             "MM/yyyy",Locale.getDefault()
-        ).format(new Date());
+        ).format(new Date(start));
 
-        sheet.append(excelRow(row++,"Report month: " + month,"","",""));
+        if(startMonth.equals(currentMonth) &&
+            end > start) {
 
-        sheet.append(excelRow(row++,
-            "TYPE","DATE","TIME","DETAILS"));
+            double usage =
+                current.getDouble("value") -
+                previous.getDouble("value");
 
-        JSONArray history = new JSONArray(
-            prefs.getString("history","[]")
-        );
+            if(usage >= 0) {
+                String period = previous.optString(
+                    "period","NIGHT"
+                );
 
-   String currentMonth = new SimpleDateFormat(
-            "MM/yyyy",Locale.getDefault()
-        ).format(new Date());
-
-        for(int i=history.length()-1;i>=0;i--) {
-            JSONObject item = history.getJSONObject(i);
-
-            String date = item.optString("date");
-            String itemMonth = "";
-
-            try {
-                Date parsed = new SimpleDateFormat(
-                    "dd/MM/yyyy",Locale.getDefault()
-                ).parse(date);
-
-                itemMonth = new SimpleDateFormat(
-                    "MM/yyyy",Locale.getDefault()
-                ).format(parsed);  
-     } catch(Exception ignored) {}
-
-            if(itemMonth.equals(currentMonth)) {
-                sheet.append(excelRow(row++,
-                    item.optString("type"),
-                    date,
-                    item.optString("time"),
-                    item.optString("details")
-                ));
+                if(period.equals("DAY")) {
+                    dayConsumption += usage;
+                } else {
+                    nightConsumption += usage;
+                }
             }
         }
-
-        sheet.append(excelRow(row++,"","","",""));
-        sheet.append(excelRow(row++,"METER READING HISTORY","","",""));
-        sheet.append(excelRow(row++,
-            "READING (kWh)","DATE","TIME","PERIOD"));
-
-        JSONArray readings = getReadings();    
-
-   for(int i=0;i<readings.length();i++) {
-            JSONObject item = readings.getJSONObject(i);
-
-            sheet.append(excelRow(row++,
-                String.valueOf(item.optDouble("value")),
-                item.optString("date"),
-                item.optString("time"),
-                item.optString("period")
-            ));
-        }
-
-        sheet.append(excelRow(row++,"","","",""));
-        sheet.append(excelRow(row++,"TOTAL PURCHASE SPENDING",
-            "R " + String.format(Locale.US,"%.2f",
-                prefs.getFloat("totalRand",0)),
-            "TOTAL UNITS",   
-  String.valueOf(prefs.getFloat("totalUnits",0)) + " kWh"
-        ));
-
-        sheet.append("</sheetData></worksheet>");
-
-        addZip(zip,"xl/worksheets/sheet1.xml",sheet.toString());
-
-        zip.finish();
-        zip.flush();
     }
 
+    JSONArray history = new JSONArray(
+        prefs.getString("history","[]")
+    );
+
+    for(int i=0;i<history.length();i++) {
+        JSONObject item = history.getJSONObject(i);
+
+        String date = item.optString("date");
+        String itemMonth = "";
+
+        try {
+            Date parsed = new SimpleDateFormat(
+                "dd/MM/yyyy",Locale.getDefault()
+            ).parse(date);
+
+            itemMonth = new SimpleDateFormat(
+                "MM/yyyy",Locale.getDefault()
+            ).format(parsed);
+
+        } catch(Exception ignored) {}
+
+        if(itemMonth.equals(currentMonth) &&
+            item.optString("type").equals("Electricity Purchase")) {
+
+            String details = item.optString("details");
+
+            try {
+                String[] parts = details.split(" - ");
+
+                monthlySpending += Double.parseDouble(
+                    parts[0].replace("R","").trim()
+                );
+
+                monthlyPurchasedUnits += Double.parseDouble(
+                    parts[1].replace("kWh","").trim()
+                );
+
+            } catch(Exception ignored) {}
+        }
+    }
+
+    StringBuilder sheet = new StringBuilder();
+
+    sheet.append(
+        "<?xml version=\"1.0\" encoding=\"UTF-8\"?>" +
+        "<worksheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><sheetData>"
+    );
+
+    int row = 1;
+
+    sheet.append(excelRow(row++,
+        "DIE VISSIES KRAG MONTHLY REPORT","","","",""));
+
+    sheet.append(excelRow(row++,
+        "Report month: " + currentMonth,"","","",""));
+
+    sheet.append(excelRow(row++,"","","","",""));
+
+    sheet.append(excelRow(row++,
+        "MONTHLY SUMMARY","","","",""));
+
+    sheet.append(excelRow(row++,
+        "Day consumption",
+        String.format(Locale.US,"%.2f kWh",dayConsumption),
+        "","",""));
+
+    sheet.append(excelRow(row++,
+        "Night consumption",
+        String.format(Locale.US,"%.2f kWh",nightConsumption),
+        "","",""));
+
+    sheet.append(excelRow(row++,
+        "TOTAL CONSUMPTION",
+        String.format(Locale.US,"%.2f kWh",
+            dayConsumption + nightConsumption),
+        "","",""));
+
+    sheet.append(excelRow(row++,
+        "Monthly electricity spending",
+        String.format(Locale.US,"R %.2f",monthlySpending),
+        "","",""));
+
+    sheet.append(excelRow(row++,
+        "Monthly units purchased",
+        String.format(Locale.US,"%.2f kWh",monthlyPurchasedUnits),
+        "","",""));
+
+    sheet.append(excelRow(row++,"","","","",""));
+
+    sheet.append(excelRow(row++,
+        "TRANSACTION HISTORY","","","",""));
+
+    sheet.append(excelRow(row++,
+        "TYPE","DATE","TIME","DETAILS",""));
+
+    for(int i=history.length()-1;i>=0;i--) {
+        JSONObject item = history.getJSONObject(i);
+
+        String date = item.optString("date");
+        String itemMonth = "";
+
+        try {
+            Date parsed = new SimpleDateFormat(
+                "dd/MM/yyyy",Locale.getDefault()
+            ).parse(date);
+
+            itemMonth = new SimpleDateFormat(
+                "MM/yyyy",Locale.getDefault()
+            ).format(parsed);
+
+        } catch(Exception ignored) {}
+
+        if(itemMonth.equals(currentMonth)) {
+            sheet.append(excelRow(row++,
+                item.optString("type"),
+                date,
+                item.optString("time"),
+                item.optString("details"),
+                ""
+            ));
+        }
+    }
+
+    sheet.append(excelRow(row++,"","","","",""));
+
+    sheet.append(excelRow(row++,
+        "COMPLETE METER READING HISTORY","","","",""));
+
+    sheet.append(excelRow(row++,
+        "READING (kWh)","DATE","TIME","PERIOD",""));
+
+    for(int i=0;i<readings.length();i++) {
+        JSONObject item = readings.getJSONObject(i);
+
+        sheet.append(excelRow(row++,
+            String.valueOf(item.optDouble("value")),
+            item.optString("date"),
+            item.optString("time"),
+            item.optString("period"),
+            ""
+        ));
+    }
+
+    sheet.append("</sheetData></worksheet>");
+
+    addZip(zip,"xl/worksheets/sheet1.xml",sheet.toString());
+
+    zip.finish();
+    zip.flush();
+}
+
     private String excelRow(
-        int number,String a,String b,String c,String d
-    ) {
-        return "<row r=\"" + number + "\">" +
-            excelCell("A",number,a) +
-            excelCell("B",number,b) +
-            excelCell("C",number,c) +
-            excelCell("D",number,d) +
-            "</row>";              
-      }
+    int number,String a,String b,String c,String d,String e
+) {
+    return "<row r=\"" + number + "\">" +
+        excelCell("A",number,a) +
+        excelCell("B",number,b) +
+        excelCell("C",number,c) +
+        excelCell("D",number,d) +
+        excelCell("E",number,e) +
+        "</row>";
+    }
 
     private String excelCell(String column,int row,String value) {
         return "<c r=\"" + column + row +
