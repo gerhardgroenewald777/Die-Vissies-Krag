@@ -119,6 +119,8 @@ public class MainActivity extends Activity {
 
         button(main,"EXPORT MONTHLY EXCEL REPORT",
             () -> exportExcel());
+        button(main,"VIEW MONTHLY HISTORY",
+    () -> showMonthlyHistory());
 
         heading(main,"TRANSACTION HISTORY");
         historyText = info(main);
@@ -916,4 +918,137 @@ private void message(String text) {
             this,text,Toast.LENGTH_LONG
         ).show();
     }
+    private void showMonthlyHistory() {
+
+    Calendar calendar = Calendar.getInstance();
+
+    String[] months = new String[12];
+
+    SimpleDateFormat format =
+        new SimpleDateFormat("MMMM yyyy", Locale.getDefault());
+
+    for(int i = 0; i < 12; i++) {
+        months[i] = format.format(calendar.getTime());
+        calendar.add(Calendar.MONTH, -1);
+    }
+
+    new AlertDialog.Builder(this)
+        .setTitle("SELECT MONTH")
+        .setItems(months, (dialog, which) -> {
+            showMonthlySummary(months[which]);
+        })
+        .setNegativeButton("CLOSE", null)
+        .show();
+}
+
+private void showMonthlySummary(String selectedMonth) {
+
+    SimpleDateFormat monthFormat =
+        new SimpleDateFormat("MMMM yyyy", Locale.getDefault());
+
+    SimpleDateFormat dateFormat =
+        new SimpleDateFormat("dd/MM/yyyy", Locale.getDefault());
+
+    double dayUsage = 0;
+    double nightUsage = 0;
+    double spending = 0;
+    double purchasedUnits = 0;
+
+    JSONArray readings = getReadings();
+
+    for(int i = 1; i < readings.length(); i++) {
+
+        try {
+            JSONObject previous = readings.getJSONObject(i - 1);
+            JSONObject current = readings.getJSONObject(i);
+
+            long start = previous.getLong("timestamp");
+            long end = current.getLong("timestamp");
+
+            String month = monthFormat.format(new Date(start));
+
+            if(month.equals(selectedMonth) && end > start) {
+
+                double usage =
+                    current.getDouble("value") -
+                    previous.getDouble("value");
+
+                if(usage >= 0) {
+
+                    String period = previous.optString(
+                        "period", "NIGHT"
+                    );
+
+                    if(period.equals("DAY")) {
+                        dayUsage += usage;
+                    } else {
+                        nightUsage += usage;
+                    }
+                }
+            }
+
+        } catch(Exception ignored) {}
+    }
+
+    JSONArray history = new JSONArray(
+        prefs.getString("history", "[]")
+    );
+
+    for(int i = 0; i < history.length(); i++) {
+
+        try {
+            JSONObject item = history.getJSONObject(i);
+
+            if(!item.optString("type").equals(
+                "Electricity Purchase")) {
+                continue;
+            }
+
+            Date date = dateFormat.parse(
+                item.optString("date")
+            );
+
+            if(date == null ||
+                !monthFormat.format(date).equals(selectedMonth)) {
+                continue;
+            }
+
+            String[] parts =
+                item.optString("details").split(" - ");
+
+            spending += Double.parseDouble(
+                parts[0].replace("R", "").trim()
+            );
+
+            purchasedUnits += Double.parseDouble(
+                parts[1].replace("kWh", "").trim()
+            );
+
+        } catch(Exception ignored) {}
+    }
+
+    String report =
+        "MONTH: " + selectedMonth +
+        "\n\nDAY CONSUMPTION\n" +
+        String.format(Locale.US, "%.2f kWh", dayUsage) +
+
+        "\n\nNIGHT CONSUMPTION\n" +
+        String.format(Locale.US, "%.2f kWh", nightUsage) +
+
+        "\n\nTOTAL CONSUMPTION\n" +
+        String.format(Locale.US, "%.2f kWh",
+            dayUsage + nightUsage) +
+
+        "\n\nELECTRICITY SPENDING\n" +
+        String.format(Locale.US, "R %.2f", spending) +
+
+        "\n\nUNITS PURCHASED\n" +
+        String.format(Locale.US, "%.2f kWh", purchasedUnits);
+
+    new AlertDialog.Builder(this)
+        .setTitle("MONTHLY HISTORY")
+        .setMessage(report)
+        .setPositiveButton("CLOSE", null)
+        .show();
+}
 }
