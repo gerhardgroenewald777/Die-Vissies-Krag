@@ -990,9 +990,15 @@ private void showMonthlySummary(String selectedMonth) {
         } catch(Exception ignored) {}
     }
 
-    JSONArray history = new JSONArray(
+    JSONArray history;
+
+try {
+    history = new JSONArray(
         prefs.getString("history", "[]")
     );
+} catch(Exception e) {
+    history = new JSONArray();
+}
 
     for(int i = 0; i < history.length(); i++) {
 
